@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CBT 사고기록 & 행동활성화</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  *,*::before,*::after { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif; background: #fafaf7; color: #2a2a2a; line-height: 1.6; }
+  header { padding: 14px 20px; border-bottom: 1px solid #eee; background: white; position: sticky; top:0; z-index: 10; }
+  h1 { margin: 0 0 12px 0; font-size: 19px; }
+  h2 { font-size: 17px; margin: 24px 0 8px; padding-top: 4px; border-top: 1px dashed #e2e2e2; }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h3 { font-size: 15px; margin: 16px 0 8px; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { padding: 7px 12px; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  nav button.active { background: #3b6cb7; color: white; border-color: #3b6cb7; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 16px 80px; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  .field { margin-bottom: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+  .help { color: #777; font-size: 12.5px; margin-bottom: 6px; }
+  input[type=text], input[type=datetime-local], textarea, select { width: 100%; padding: 9px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: inherit; background: white; }
+  textarea { min-height: 64px; resize: vertical; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type=range] { flex: 1; }
+  .slider-row .val { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #3b6cb7; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 11px; border: 1px solid #ddd; border-radius: 16px; cursor: pointer; font-size: 13px; background: white; user-select: none; transition: all .12s; }
+  .chip.selected { background: #3b6cb7; color: white; border-color: #3b6cb7; }
+  .chip:hover { background: #f0f4ff; }
+  .chip.selected:hover { background: #2d5494; }
+  button.primary { padding: 10px 20px; background: #3b6cb7; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  button.primary:hover { background: #2d5494; }
+  button.secondary { padding: 7px 12px; background: #f0f0f0; color: #333; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  button.danger { padding: 5px 9px; background: #e74c3c; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  button.ghost { background: none; border: 1px dashed #aaa; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #555; }
+  .card { background: white; border: 1px solid #eee; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .card-meta { color: #888; font-size: 12px; }
+  .item-list { display: flex; flex-direction: column; gap: 6px; }
+  .item-row { display: flex; align-items: center; gap: 8px; }
+  .item-row input[type=text] { flex: 1; }
+  .item-row .slider-mini { flex: 0 0 160px; display: flex; align-items: center; gap: 6px; }
+  .item-row .slider-mini input { flex: 1; }
+  .item-row .slider-mini .val { min-width: 36px; text-align: right; font-size: 12px; font-weight: 600; color: #3b6cb7; }
+  .arrow-step { padding: 10px 12px; background: #fffaf0; border-left: 3px solid #f0a040; margin-bottom: 6px; border-radius: 4px; }
+  .arrow-step .q { color: #b66; font-size: 12.5px; margin-bottom: 4px; font-weight: 600; }
+  .arrow-step input { width: 100%; border: 1px solid #f0d09a; padding: 7px 9px; border-radius: 4px; }
+  .insight { background: #eef6f0; border-left: 3px solid #4a9462; padding: 10px 14px; border-radius: 4px; margin-bottom: 8px; font-size: 14px; }
+  .insight.warn { background: #fff4e6; border-color: #f0a040; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat { background: white; padding: 12px 14px; border: 1px solid #eee; border-radius: 8px; }
+  .stat-label { color: #888; font-size: 12px; }
+  .stat-value { font-size: 22px; font-weight: 700; color: #3b6cb7; }
+  .chart-box { background: white; padding: 14px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 14px; }
+  .chart-box h3 { margin: 0 0 10px 0; font-size: 15px; }
+  .empty { text-align: center; color: #999; padding: 32px; font-size: 14px; }
+  .crisis { background: #fff4e6; border: 1px solid #f0a040; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; line-height: 1.5; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 200px; }
+  .badge { display: inline-block; padding: 2px 8px; background: #eef; border-radius: 10px; font-size: 11px; color: #557; margin-right: 4px; }
+  .badge-distortion { background: #fee; color: #855; }
+  .badge-belief { background: #efe; color: #585; }
+  details { margin-bottom: 12px; }
+  details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; font-size: 14px; color: #3b6cb7; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 13px; }
+  hr { border: none; border-top: 1px solid #eee; margin: 20px 0; }
+  .pre { background: #f6f6f3; padding: 8px 10px; border-radius: 4px; font-size: 13px; white-space: pre-wrap; }
+  /* Auth */
+  #auth-overlay { position: fixed; inset: 0; background: #fafaf7; display: flex; align-items: center; justify-content: center; z-index: 100; flex-direction: column; gap: 16px; padding: 20px; }
+  #auth-overlay.hidden { display: none; }
+  #auth-overlay h2 { font-size: 22px; margin: 0; border: none; padding: 0; }
+  #auth-overlay p { color: #777; font-size: 14px; max-width: 360px; text-align: center; margin: 0; }
+  .btn-google { display: flex; align-items: center; gap: 10px; padding: 11px 22px; background: white; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; cursor: pointer; transition: background .15s; }
+  .btn-google:hover { background: #f0f4ff; }
+  .btn-google svg { width: 18px; height: 18px; }
+  .user-info { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #666; }
+  .user-info img { width: 22px; height: 22px; border-radius: 50%; }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+  .sync-indicator { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4a9462; }
+  .sync-indicator.syncing { background: #f0a040; animation: pulse 1s infinite; }
+  .sync-indicator.error { background: #e74c3c; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @media (max-width: 600px) {
+    h1 { font-size: 17px; }
+    main { padding: 14px 12px 80px; }
+    .item-row .slider-mini { flex-basis: 130px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="auth-overlay">
+  <h2>🧠 CBT 사고기록</h2>
+  <p>Google 계정으로 로그인하면 기기 어디서든 데이터가 자동으로 동기화됩니다. 본인만 접근할 수 있어요.</p>
+  <button class="btn-google" onclick="signIn()">
+    <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    Google로 로그인
+  </button>
+  <p style="font-size:12px; margin-top:20px">⚠️ 이 앱은 자가관리 도구이며 전문 치료를 대체하지 않습니다.<br>위기 시: 1393 (자살예방) · 1577-0199 (정신건강)</p>
+</div>
+
+<header>
+  <div class="header-top">
+    <h1>🧠 CBT 사고기록 & 행동활성화</h1>
+    <div class="user-info" id="user-info" style="display:none">
+      <span class="sync-indicator" id="sync-indicator" title="동기화됨"></span>
+      <img id="user-photo" src="" alt="">
+      <span id="user-name"></span>
+      <button class="secondary" onclick="signOut()" style="padding:4px 8px;font-size:12px">로그아웃</button>
+    </div>
+  </div>
+  <nav>
+    <button data-tab="record" class="active">새 기록</button>
+    <button data-tab="activity">활동 계획</button>
+    <button data-tab="dashboard">대시보드</button>
+    <button data-tab="history">기록 보기</button>
+    <button data-tab="settings">가치 · 설정</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============== 사고 기록 탭 ============== -->
+<section id="tab-record" class="tab active">
+  <div class="crisis">
+    ⚠️ 이 앱은 자가관리 도구이며 전문 치료를 대체하지 않습니다. 위기 상황에서는 자살예방상담전화 <b>1393</b> 또는 정신건강상담 <b>1577-0199</b> 로 연락하세요.
+  </div>
+
+  <h2>1단계 · 상황</h2>
+  <div class="field">
+    <label>언제, 어디서, 누구와, 무엇을 하고 있었나요?</label>
+    <div class="help">사실만 객관적으로 적어보세요. 해석은 다음 단계에서.</div>
+    <textarea id="f-situation" placeholder="예: 오후 3시 회의실에서, 팀장님께 보고 중이었다."></textarea>
+  </div>
+
+  <h2>2단계 · 신체 감각</h2>
+  <div class="field">
+    <label>어떤 신체 감각이 있었나요? (선택)</label>
+    <div class="chips" id="body-chips"></div>
+    <input type="text" id="f-body-other" placeholder="기타 신체 감각" style="margin-top:6px">
+  </div>
+
+  <h2>3단계 · 감정</h2>
+  <div class="field">
+    <label>어떤 감정이 들었나요? 강도는 0~100% 중 얼마인가요?</label>
+    <div class="help">감정 단어 + 강도. 여러 개 가능.</div>
+    <div class="chips" id="emotion-suggestions" style="margin-bottom:8px"></div>
+    <div class="item-list" id="emotion-list"></div>
+    <button class="ghost" type="button" onclick="addEmotionRow()">+ 감정 추가</button>
+  </div>
+
+  <h2>4단계 · 자동적 사고</h2>
+  <div class="field">
+    <label>그 순간 머릿속에 스친 생각은? 얼마나 믿어졌나요? (0~100%)</label>
+    <div class="help">"~할 거야", "나는 ~해" 같은 즉각적 생각.</div>
+    <div class="item-list" id="thought-list"></div>
+    <button class="ghost" type="button" onclick="addThoughtRow()">+ 생각 추가</button>
+  </div>
+
+  <h2>5단계 · 인지 왜곡 체크</h2>
+  <div class="field">
+    <label>그 생각에 어떤 왜곡 패턴이 있나요? (해당하는 것 모두 선택)</label>
+    <div class="help">각 칩에 마우스를 올리면 설명이 뜹니다.</div>
+    <div class="chips" id="distortion-chips"></div>
+  </div>
+
+  <details>
+    <summary>6단계 · 핵심 신념 발굴 (Downward Arrow) — 선택</summary>
+    <div class="help" style="margin: 6px 0 10px">"그게 사실이라면, 나에게 무슨 의미인가요?" 를 3~5번 반복하면 깊은 신념이 드러납니다.</div>
+    <div id="arrow-list"></div>
+    <button class="ghost" type="button" onclick="addArrowStep()">+ 한 단계 더 파기</button>
+    <div class="field" style="margin-top:12px">
+      <label>최종 도달한 핵심 신념의 카테고리는?</label>
+      <select id="f-belief-cat">
+        <option value="">선택 안 함</option>
+        <option value="incompetence">무능감 (난 부족하다 / 실패자다)</option>
+        <option value="unlovability">사랑받지 못함 (난 사랑받을 수 없다 / 버려질 거다)</option>
+        <option value="helplessness">무력감 (난 통제할 수 없다 / 세상은 위험하다)</option>
+        <option value="other">기타</option>
+      </select>
+    </div>
+  </details>
+
+  <h2>7단계 · 근거 검토</h2>
+  <div class="row">
+    <div class="field">
+      <label>그 생각을 뒷받침하는 근거</label>
+      <textarea id="f-evidence-for" placeholder="실제 사실, 관찰, 경험..."></textarea>
+    </div>
+    <div class="field">
+      <label>그 생각에 반대되는 근거</label>
+      <textarea id="f-evidence-against" placeholder="다른 가능성, 반례, 다른 사람의 관점..."></textarea>
+    </div>
+  </div>
+
+  <h2>8단계 · 대안적 사고</h2>
+  <div class="field">
+    <label>양쪽 근거를 본 뒤 더 균형 잡힌 생각은? 얼마나 믿어지나요?</label>
+    <textarea id="f-alternative" placeholder="예: 보고가 완벽하지 않았지만, 한 번의 실수가 내 능력 전체를 말하지는 않는다."></textarea>
+    <div class="slider-row" style="margin-top:8px">
+      <span style="font-size:13px;color:#666">믿음</span>
+      <input type="range" min="0" max="100" value="50" id="f-alt-belief">
+      <span class="val"><span id="f-alt-belief-val">50</span>%</span>
+    </div>
+  </div>
+
+  <h2>9단계 · 결과 재평가</h2>
+  <div class="row">
+    <div class="field">
+      <label>처음 자동적 사고를 지금 다시 보면 얼마나 믿어지나요?</label>
+      <div class="slider-row">
+        <input type="range" min="0" max="100" value="50" id="f-outcome-belief">
+        <span class="val"><span id="f-outcome-belief-val">50</span>%</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>지금 감정 강도는?</label>
+      <div class="slider-row">
+        <input type="range" min="0" max="100" value="50" id="f-outcome-emotion">
+        <span class="val"><span id="f-outcome-emotion-val">50</span>%</span>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+  <div style="display:flex; gap:10px; flex-wrap:wrap">
+    <button class="primary" onclick="saveRecord()">기록 저장</button>
+    <button class="secondary" onclick="resetRecordForm()">초기화</button>
+    <button class="secondary" onclick="saveAndPlanActivity()">저장 후 활동 계획 →</button>
+  </div>
+</section>
+
+<!-- ============== 활동 탭 ============== -->
+<section id="tab-activity" class="tab">
+  <h2>📅 새 활동 계획</h2>
+  <div class="help">우울할 때 "재미없을 거야"라고 예측하지만 실제론 다를 수 있어요. 예상과 실제를 비교해보세요.</div>
+
+  <div class="field">
+    <label>활동 (구체적·작게)</label>
+    <input type="text" id="a-activity" placeholder="예: 동네 카페까지 10분 걷기">
+  </div>
+  <div class="row">
+    <div class="field">
+      <label>언제</label>
+      <input type="datetime-local" id="a-when">
+    </div>
+    <div class="field">
+      <label>어디서</label>
+      <input type="text" id="a-where" placeholder="예: 한강 공원">
+    </div>
+    <div class="field">
+      <label>누구와</label>
+      <input type="text" id="a-with" placeholder="혼자 / 친구 이름">
+    </div>
+  </div>
+  <div class="field">
+    <label>관련된 가치 영역</label>
+    <select id="a-value">
+      <option value="">선택</option>
+      <option value="family">가족</option>
+      <option value="friends">친구</option>
+      <option value="work">일/학업</option>
+      <option value="health">건강</option>
+      <option value="hobby">취미</option>
+      <option value="spirit">영성</option>
+      <option value="growth">자기계발</option>
+    </select>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label>예상 즐거움 (P, 0~10)</label>
+      <div class="slider-row"><input type="range" min="0" max="10" value="5" id="a-exp-p"><span class="val"><span id="a-exp-p-val">5</span></span></div>
+    </div>
+    <div class="field">
+      <label>예상 숙달감 (M, 0~10)</label>
+      <div class="slider-row"><input type="range" min="0" max="10" value="5" id="a-exp-m"><span class="val"><span id="a-exp-m-val">5</span></span></div>
+    </div>
+    <div class="field">
+      <label>예상 난이도 (0~10)</label>
+      <div class="slider-row"><input type="range" min="0" max="10" value="5" id="a-exp-d"><span class="val"><span id="a-exp-d-val">5</span></span></div>
+    </div>
+  </div>
+  <div class="field">
+    <label>예상 장애물 & 대응 계획 (If-Then)</label>
+    <textarea id="a-barrier" placeholder="예: 만약 비가 오면 → 실내에서 스트레칭 10분"></textarea>
+  </div>
+  <button class="primary" onclick="saveActivity()">활동 계획 저장</button>
+
+  <hr>
+
+  <h2>📋 계획된 활동</h2>
+  <div id="planned-activities"></div>
+
+  <h2>✅ 완료된 활동</h2>
+  <div id="completed-activities"></div>
+</section>
+
+<!-- ============== 대시보드 탭 ============== -->
+<section id="tab-dashboard" class="tab">
+  <h2>📊 대시보드</h2>
+  <div class="filter-bar">
+    기간:
+    <select id="d-range" onchange="renderDashboard()">
+      <option value="7">최근 7일</option>
+      <option value="30" selected>최근 30일</option>
+      <option value="90">최근 90일</option>
+      <option value="all">전체</option>
+    </select>
+  </div>
+
+  <div id="d-insights"></div>
+
+  <div class="stat-grid" id="d-stats"></div>
+
+  <div class="chart-box">
+    <h3>감정 강도 변화</h3>
+    <canvas id="chart-emotion" height="180"></canvas>
+  </div>
+
+  <div class="chart-box">
+    <h3>자주 나타나는 인지 왜곡 (Top 5)</h3>
+    <canvas id="chart-distortion" height="180"></canvas>
+  </div>
+
+  <div class="chart-box">
+    <h3>핵심 신념 카테고리</h3>
+    <canvas id="chart-belief" height="160"></canvas>
+  </div>
+
+  <div class="chart-box">
+    <h3>활동: 예상 vs 실제 (P=즐거움, M=숙달감)</h3>
+    <canvas id="chart-activity" height="180"></canvas>
+  </div>
+</section>
+
+<!-- ============== 기록 보기 탭 ============== -->
+<section id="tab-history" class="tab">
+  <h2>📚 기록 보기</h2>
+  <div class="filter-bar">
+    <input type="text" id="h-search" placeholder="검색어 (상황/생각)" oninput="renderHistory()">
+    <select id="h-distortion" onchange="renderHistory()">
+      <option value="">모든 왜곡</option>
+    </select>
+  </div>
+  <div id="history-list"></div>
+</section>
+
+<!-- ============== 설정 탭 ============== -->
+<section id="tab-settings" class="tab">
+  <h2>💎 가치 영역</h2>
+  <div class="help">각 영역에서 어떤 사람이 되고 싶은가요? 행동 계획의 기준이 됩니다.</div>
+  <div id="values-form"></div>
+  <button class="primary" onclick="saveValues()">가치 저장</button>
+
+  <hr>
+
+  <h2>📦 데이터 관리</h2>
+  <div style="display:flex; gap:8px; flex-wrap:wrap">
+    <button class="secondary" onclick="exportData()">JSON 내보내기</button>
+    <button class="secondary" onclick="document.getElementById('import-file').click()">JSON 불러오기</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+    <button class="danger" onclick="resetAllData()">모든 데이터 삭제</button>
+  </div>
+  <p class="card-meta" style="margin-top:12px">데이터는 브라우저 localStorage 에만 저장됩니다. 브라우저 캐시를 지우면 사라지므로 주기적으로 내보내기 하세요.</p>
+</section>
+
+</main>
+
+<script>
+//===== Firebase 설정 =====
+// TODO: 본인의 Firebase 프로젝트 설정으로 교체하세요
+// 1. https://console.firebase.google.com 에서 새 프로젝트 생성
+// 2. 웹 앱 추가 → 아래 firebaseConfig 값 복사
+// 3. Authentication → Sign-in method → Google 활성화
+// 4. Firestore Database → 프로덕션 모드 → 아래 규칙 적용
+const firebaseConfig = {
+  apiKey: "AIzaSyBe0WcYjX3SQUKU-8RwqpARmjEY2bDMJJE",
+  authDomain: "cbt-kkh.firebaseapp.com",
+  projectId: "cbt-kkh",
+  storageBucket: "cbt-kkh.firebasestorage.app",
+  messagingSenderId: "629562876384",
+  appId: "1:629562876384:web:6177b9c2d8ea2ab7450b85",
+  measurementId: "G-012GPPV0G1"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+//===== 상수 =====
+const STORAGE_KEY = 'cbt_app_v1'; // 오프라인 백업용
+
+const DISTORTIONS = [
+  {id:'allornothing', name:'흑백논리', desc:'완벽하지 않으면 실패. 모 아니면 도.'},
+  {id:'overgeneralization', name:'과잉일반화', desc:'한 번의 일을 "항상/절대/모두"로 확대.'},
+  {id:'mentalfilter', name:'정신적 여과', desc:'부정적인 한 가지만 골라보고 나머진 무시.'},
+  {id:'disqualifypositive', name:'긍정 격하', desc:'좋은 일을 "운 좋아서", "별것 아냐"로 깎음.'},
+  {id:'mindreading', name:'독심술', desc:'근거 없이 상대 마음을 단정. "쟤가 날 싫어해."'},
+  {id:'fortunetelling', name:'점쟁이 예언', desc:'근거 없이 미래를 비관적으로 단정. "분명 망할 거야."'},
+  {id:'catastrophizing', name:'재앙화/확대', desc:'최악의 결과만 상상하거나, 단점만 과장.'},
+  {id:'minimization', name:'축소', desc:'장점이나 성취를 별것 아닌 것으로 깎음.'},
+  {id:'emotionalreasoning', name:'감정적 추론', desc:'"느끼니까 사실이다." "불안하니 위험한 거야."'},
+  {id:'should', name:'당위 진술', desc:'"~해야 한다"로 자신/타인을 압박.'},
+  {id:'labeling', name:'낙인찍기', desc:'행동이 아닌 정체성에 라벨. "난 패배자야."'},
+  {id:'personalization', name:'개인화/비난', desc:'모든 결과를 자기 탓 또는 남 탓으로 돌림.'}
+];
+
+const EMOTION_SUGGESTIONS = ['슬픔','우울','불안','공포','분노','짜증','수치심','죄책감','외로움','무력감','실망','당황','부러움','공허함'];
+const BODY_SENSATIONS = ['가슴 답답','심장 두근','손 떨림','땀','두통','어지러움','구역감','근육 긴장','호흡 가쁨','복통','피로','입 마름'];
+
+const VALUE_AREAS = [
+  ['family','가족'],['friends','친구'],['work','일/학업'],['health','건강'],
+  ['hobby','취미'],['spirit','영성/의미'],['growth','자기계발']
+];
+
+const BELIEF_CATEGORIES = {
+  incompetence: '무능감',
+  unlovability: '사랑받지 못함',
+  helplessness: '무력감',
+  other: '기타'
+};
+
+//===== 상태 =====
+let data = defaultData();
+let currentRecordDraft = { distortions: new Set(), bodySensations: new Set(), arrowSteps: [] };
+let charts = {};
+let currentUser = null;
+let unsubscribers = [];
+
+function defaultData() {
+  return {
+    thoughtRecords: [],
+    activities: [],
+    values: Object.fromEntries(VALUE_AREAS.map(([k]) => [k, '']))
+  };
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+//===== Firestore 경로 =====
+function userDoc() { return db.collection('users').doc(currentUser.uid); }
+function recordsCol() { return userDoc().collection('thoughtRecords'); }
+function activitiesCol() { return userDoc().collection('activities'); }
+function valuesDoc() { return userDoc().collection('meta').doc('values'); }
+
+//===== 저장 (Firestore) =====
+function setSync(state) {
+  const ind = document.getElementById('sync-indicator');
+  if (!ind) return;
+  ind.className = 'sync-indicator' + (state==='syncing' ? ' syncing' : state==='error' ? ' error' : '');
+  ind.title = state==='syncing' ? '동기화 중...' : state==='error' ? '오류' : '동기화됨';
+}
+
+async function saveRecordToCloud(rec) {
+  try {
+    setSync('syncing');
+    await recordsCol().doc(rec.id).set({ ...rec, createdAtTs: firebase.firestore.FieldValue.serverTimestamp() });
+    setSync('ok');
+  } catch(e) { setSync('error'); console.error(e); alert('저장 실패: ' + e.message); }
+}
+async function saveActivityToCloud(a) {
+  try {
+    setSync('syncing');
+    await activitiesCol().doc(a.id).set({ ...a, createdAtTs: a.createdAtTs || firebase.firestore.FieldValue.serverTimestamp() });
+    setSync('ok');
+  } catch(e) { setSync('error'); console.error(e); alert('저장 실패: ' + e.message); }
+}
+async function deleteRecordFromCloud(id) {
+  try { setSync('syncing'); await recordsCol().doc(id).delete(); setSync('ok'); }
+  catch(e) { setSync('error'); console.error(e); }
+}
+async function deleteActivityFromCloud(id) {
+  try { setSync('syncing'); await activitiesCol().doc(id).delete(); setSync('ok'); }
+  catch(e) { setSync('error'); console.error(e); }
+}
+async function saveValuesToCloud() {
+  try { setSync('syncing'); await valuesDoc().set(data.values); setSync('ok'); }
+  catch(e) { setSync('error'); console.error(e); alert('저장 실패: ' + e.message); }
+}
+
+//===== 실시간 동기화 =====
+function subscribeAll() {
+  unsubscribeAll();
+  unsubscribers.push(
+    recordsCol().orderBy('createdAt', 'desc').onSnapshot(snap => {
+      data.thoughtRecords = snap.docs.map(d => d.data());
+      onDataUpdated();
+    }, err => { setSync('error'); console.error(err); })
+  );
+  unsubscribers.push(
+    activitiesCol().orderBy('createdAt', 'desc').onSnapshot(snap => {
+      data.activities = snap.docs.map(d => d.data());
+      onDataUpdated();
+    }, err => { setSync('error'); console.error(err); })
+  );
+  unsubscribers.push(
+    valuesDoc().onSnapshot(snap => {
+      if (snap.exists) data.values = { ...defaultData().values, ...snap.data() };
+      onDataUpdated();
+    }, err => { setSync('error'); console.error(err); })
+  );
+}
+function unsubscribeAll() {
+  unsubscribers.forEach(u => u());
+  unsubscribers = [];
+}
+function onDataUpdated() {
+  // 현재 활성 탭 다시 그리기
+  const activeTab = document.querySelector('nav button.active')?.dataset.tab;
+  if (activeTab === 'dashboard') renderDashboard();
+  if (activeTab === 'history') renderHistory();
+  if (activeTab === 'activity') renderActivities();
+  if (activeTab === 'settings') renderValues();
+}
+
+//===== 탭 네비게이션 =====
+document.querySelectorAll('nav button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('section.tab').forEach(s => s.classList.remove('active'));
+    document.getElementById('tab-' + b.dataset.tab).classList.add('active');
+    if (b.dataset.tab === 'dashboard') renderDashboard();
+    if (b.dataset.tab === 'history') renderHistory();
+    if (b.dataset.tab === 'activity') renderActivities();
+    if (b.dataset.tab === 'settings') renderValues();
+  });
+});
+
+//===== 칩 렌더 =====
+function renderBodyChips() {
+  const wrap = document.getElementById('body-chips');
+  wrap.innerHTML = '';
+  BODY_SENSATIONS.forEach(s => {
+    const c = document.createElement('div');
+    c.className = 'chip' + (currentRecordDraft.bodySensations.has(s) ? ' selected' : '');
+    c.textContent = s;
+    c.onclick = () => {
+      if (currentRecordDraft.bodySensations.has(s)) currentRecordDraft.bodySensations.delete(s);
+      else currentRecordDraft.bodySensations.add(s);
+      renderBodyChips();
+    };
+    wrap.appendChild(c);
+  });
+}
+function renderDistortionChips() {
+  const wrap = document.getElementById('distortion-chips');
+  wrap.innerHTML = '';
+  DISTORTIONS.forEach(d => {
+    const c = document.createElement('div');
+    c.className = 'chip' + (currentRecordDraft.distortions.has(d.id) ? ' selected' : '');
+    c.textContent = d.name;
+    c.title = d.desc;
+    c.onclick = () => {
+      if (currentRecordDraft.distortions.has(d.id)) currentRecordDraft.distortions.delete(d.id);
+      else currentRecordDraft.distortions.add(d.id);
+      renderDistortionChips();
+    };
+    wrap.appendChild(c);
+  });
+}
+function renderEmotionSuggestions() {
+  const wrap = document.getElementById('emotion-suggestions');
+  wrap.innerHTML = '';
+  EMOTION_SUGGESTIONS.forEach(e => {
+    const c = document.createElement('div');
+    c.className = 'chip';
+    c.textContent = '+ ' + e;
+    c.onclick = () => addEmotionRow(e);
+    wrap.appendChild(c);
+  });
+}
+
+//===== 감정/사고 행 =====
+function addEmotionRow(name='', intensity=50) {
+  const list = document.getElementById('emotion-list');
+  const row = document.createElement('div');
+  row.className = 'item-row';
+  row.innerHTML = `
+    <input type="text" placeholder="감정 단어" value="${escapeHtml(name)}">
+    <div class="slider-mini">
+      <input type="range" min="0" max="100" value="${intensity}" oninput="this.parentElement.querySelector('.val').textContent=this.value+'%'">
+      <span class="val">${intensity}%</span>
+    </div>
+    <button class="danger" onclick="this.parentElement.remove()">×</button>
+  `;
+  list.appendChild(row);
+}
+function addThoughtRow(text='', belief=70) {
+  const list = document.getElementById('thought-list');
+  const row = document.createElement('div');
+  row.className = 'item-row';
+  row.innerHTML = `
+    <input type="text" placeholder='예: "나는 무능해"' value="${escapeHtml(text)}">
+    <div class="slider-mini">
+      <input type="range" min="0" max="100" value="${belief}" oninput="this.parentElement.querySelector('.val').textContent=this.value+'%'">
+      <span class="val">${belief}%</span>
+    </div>
+    <button class="danger" onclick="this.parentElement.remove()">×</button>
+  `;
+  list.appendChild(row);
+}
+
+//===== Downward Arrow =====
+function addArrowStep(value='') {
+  currentRecordDraft.arrowSteps.push(value);
+  renderArrowSteps();
+}
+function renderArrowSteps() {
+  const wrap = document.getElementById('arrow-list');
+  wrap.innerHTML = '';
+  currentRecordDraft.arrowSteps.forEach((v, i) => {
+    const div = document.createElement('div');
+    div.className = 'arrow-step';
+    div.innerHTML = `
+      <div class="q">↓ 그게 사실이라면, 무슨 의미인가요? (단계 ${i+1})</div>
+      <input type="text" value="${escapeHtml(v)}" oninput="currentRecordDraft.arrowSteps[${i}] = this.value">
+      <button class="danger" style="margin-top:6px" onclick="currentRecordDraft.arrowSteps.splice(${i},1); renderArrowSteps()">삭제</button>
+    `;
+    wrap.appendChild(div);
+  });
+}
+
+//===== 슬라이더 라이브 라벨 =====
+function bindLiveLabel(rangeId, valId) {
+  const r = document.getElementById(rangeId);
+  const v = document.getElementById(valId);
+  if (!r || !v) return;
+  r.addEventListener('input', () => v.textContent = r.value);
+}
+['f-alt-belief','f-outcome-belief','f-outcome-emotion','a-exp-p','a-exp-m','a-exp-d']
+  .forEach(id => bindLiveLabel(id, id+'-val'));
+
+//===== 사고기록 저장 =====
+function gatherEmotions() {
+  return [...document.querySelectorAll('#emotion-list .item-row')].map(r => ({
+    name: r.querySelector('input[type=text]').value.trim(),
+    intensity: +r.querySelector('input[type=range]').value
+  })).filter(e => e.name);
+}
+function gatherThoughts() {
+  return [...document.querySelectorAll('#thought-list .item-row')].map(r => ({
+    text: r.querySelector('input[type=text]').value.trim(),
+    belief: +r.querySelector('input[type=range]').value
+  })).filter(t => t.text);
+}
+
+function buildRecord() {
+  const bodyOther = document.getElementById('f-body-other').value.trim();
+  const bodyArr = [...currentRecordDraft.bodySensations];
+  if (bodyOther) bodyArr.push(bodyOther);
+  return {
+    id: uid(),
+    createdAt: new Date().toISOString(),
+    situation: document.getElementById('f-situation').value.trim(),
+    bodySensations: bodyArr,
+    emotions: gatherEmotions(),
+    automaticThoughts: gatherThoughts(),
+    distortions: [...currentRecordDraft.distortions],
+    arrowSteps: currentRecordDraft.arrowSteps.filter(v => v && v.trim()),
+    coreBeliefCategory: document.getElementById('f-belief-cat').value,
+    evidenceFor: document.getElementById('f-evidence-for').value.trim(),
+    evidenceAgainst: document.getElementById('f-evidence-against').value.trim(),
+    alternativeThought: document.getElementById('f-alternative').value.trim(),
+    alternativeBelief: +document.getElementById('f-alt-belief').value,
+    outcomeBelief: +document.getElementById('f-outcome-belief').value,
+    outcomeEmotion: +document.getElementById('f-outcome-emotion').value
+  };
+}
+
+function saveRecord() {
+  const rec = buildRecord();
+  if (!rec.situation && rec.emotions.length === 0 && rec.automaticThoughts.length === 0) {
+    alert('상황/감정/생각 중 하나는 입력해주세요.');
+    return;
+  }
+  saveRecordToCloud(rec);
+  alert('기록이 저장되었어요.');
+  resetRecordForm();
+  return rec;
+}
+
+function saveAndPlanActivity() {
+  const rec = saveRecord();
+  if (rec) {
+    document.querySelector('nav button[data-tab=activity]').click();
+  }
+}
+
+function resetRecordForm() {
+  document.getElementById('f-situation').value = '';
+  document.getElementById('f-body-other').value = '';
+  document.getElementById('emotion-list').innerHTML = '';
+  document.getElementById('thought-list').innerHTML = '';
+  document.getElementById('f-evidence-for').value = '';
+  document.getElementById('f-evidence-against').value = '';
+  document.getElementById('f-alternative').value = '';
+  document.getElementById('f-belief-cat').value = '';
+  document.getElementById('f-alt-belief').value = 50;
+  document.getElementById('f-alt-belief-val').textContent = '50';
+  document.getElementById('f-outcome-belief').value = 50;
+  document.getElementById('f-outcome-belief-val').textContent = '50';
+  document.getElementById('f-outcome-emotion').value = 50;
+  document.getElementById('f-outcome-emotion-val').textContent = '50';
+  currentRecordDraft = { distortions: new Set(), bodySensations: new Set(), arrowSteps: [] };
+  renderDistortionChips();
+  renderBodyChips();
+  renderArrowSteps();
+  addEmotionRow();
+  addThoughtRow();
+  window.scrollTo(0,0);
+}
+
+//===== 활동 =====
+function saveActivity() {
+  const activity = document.getElementById('a-activity').value.trim();
+  if (!activity) { alert('활동을 입력해주세요.'); return; }
+  const a = {
+    id: uid(),
+    createdAt: new Date().toISOString(),
+    activity,
+    when: document.getElementById('a-when').value,
+    where: document.getElementById('a-where').value.trim(),
+    withWhom: document.getElementById('a-with').value.trim(),
+    valueArea: document.getElementById('a-value').value,
+    expectedP: +document.getElementById('a-exp-p').value,
+    expectedM: +document.getElementById('a-exp-m').value,
+    expectedDifficulty: +document.getElementById('a-exp-d').value,
+    barrier: document.getElementById('a-barrier').value.trim(),
+    executed: false
+  };
+  saveActivityToCloud(a);
+  ['a-activity','a-when','a-where','a-with','a-barrier'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('a-value').value = '';
+  ['a-exp-p','a-exp-m','a-exp-d'].forEach(id => { document.getElementById(id).value = 5; document.getElementById(id+'-val').textContent='5'; });
+  alert('활동 계획이 저장되었어요.');
+}
+
+function renderActivities() {
+  const planned = data.activities.filter(a => !a.executed);
+  const completed = data.activities.filter(a => a.executed);
+  const pBox = document.getElementById('planned-activities');
+  const cBox = document.getElementById('completed-activities');
+  pBox.innerHTML = planned.length ? '' : '<div class="empty">계획된 활동이 없습니다.</div>';
+  planned.forEach(a => pBox.appendChild(renderPlannedCard(a)));
+  cBox.innerHTML = completed.length ? '' : '<div class="empty">완료한 활동이 없습니다.</div>';
+  completed.forEach(a => cBox.appendChild(renderCompletedCard(a)));
+}
+
+function renderPlannedCard(a) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="toolbar">
+      <div><b>${escapeHtml(a.activity)}</b> ${a.valueArea ? `<span class="badge">${valueLabel(a.valueArea)}</span>`:''}</div>
+      <div><button class="danger" onclick="deleteActivity('${a.id}')">삭제</button></div>
+    </div>
+    <div class="card-meta">
+      ${a.when ? '🕒 ' + new Date(a.when).toLocaleString('ko-KR') : ''}
+      ${a.where ? ' · 📍 ' + escapeHtml(a.where) : ''}
+      ${a.withWhom ? ' · 👥 ' + escapeHtml(a.withWhom) : ''}
+    </div>
+    <div style="margin-top:6px;font-size:13px">예상 P:${a.expectedP} M:${a.expectedM} 난이도:${a.expectedDifficulty}</div>
+    ${a.barrier ? `<div class="pre" style="margin-top:6px">대응: ${escapeHtml(a.barrier)}</div>` : ''}
+    <div style="margin-top:10px;border-top:1px dashed #eee;padding-top:10px">
+      <h3 style="margin-top:0">실행 결과 기록</h3>
+      <div class="row">
+        <div class="field"><label>실제 즐거움 (P)</label><div class="slider-row"><input type="range" min="0" max="10" value="5" id="ar-p-${a.id}" oninput="document.getElementById('ar-p-val-${a.id}').textContent=this.value"><span class="val" id="ar-p-val-${a.id}">5</span></div></div>
+        <div class="field"><label>실제 숙달감 (M)</label><div class="slider-row"><input type="range" min="0" max="10" value="5" id="ar-m-${a.id}" oninput="document.getElementById('ar-m-val-${a.id}').textContent=this.value"><span class="val" id="ar-m-val-${a.id}">5</span></div></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>활동 전 기분 (-5 ~ +5)</label><div class="slider-row"><input type="range" min="-5" max="5" value="0" id="ar-mb-${a.id}" oninput="document.getElementById('ar-mb-val-${a.id}').textContent=this.value"><span class="val" id="ar-mb-val-${a.id}">0</span></div></div>
+        <div class="field"><label>활동 후 기분 (-5 ~ +5)</label><div class="slider-row"><input type="range" min="-5" max="5" value="0" id="ar-ma-${a.id}" oninput="document.getElementById('ar-ma-val-${a.id}').textContent=this.value"><span class="val" id="ar-ma-val-${a.id}">0</span></div></div>
+      </div>
+      <div class="field"><label>메모</label><textarea id="ar-note-${a.id}"></textarea></div>
+      <button class="primary" onclick="completeActivity('${a.id}')">완료 기록</button>
+    </div>
+  `;
+  return card;
+}
+
+function renderCompletedCard(a) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="toolbar">
+      <div><b>${escapeHtml(a.activity)}</b> ${a.valueArea ? `<span class="badge">${valueLabel(a.valueArea)}</span>`:''}</div>
+      <div><button class="danger" onclick="deleteActivity('${a.id}')">삭제</button></div>
+    </div>
+    <div class="card-meta">완료: ${new Date(a.executedAt).toLocaleString('ko-KR')}</div>
+    <div style="margin-top:6px;font-size:13px">
+      예상 P:${a.expectedP} → 실제 <b>${a.actualP}</b> ·
+      예상 M:${a.expectedM} → 실제 <b>${a.actualM}</b><br>
+      기분: ${a.moodBefore} → ${a.moodAfter} (Δ ${(a.moodAfter - a.moodBefore > 0 ? '+' : '') + (a.moodAfter - a.moodBefore)})
+    </div>
+    ${a.note ? `<div class="pre" style="margin-top:6px">${escapeHtml(a.note)}</div>` : ''}
+  `;
+  return card;
+}
+
+function completeActivity(id) {
+  const a = data.activities.find(x => x.id === id);
+  if (!a) return;
+  const updated = {
+    ...a,
+    executed: true,
+    executedAt: new Date().toISOString(),
+    actualP: +document.getElementById('ar-p-'+id).value,
+    actualM: +document.getElementById('ar-m-'+id).value,
+    moodBefore: +document.getElementById('ar-mb-'+id).value,
+    moodAfter: +document.getElementById('ar-ma-'+id).value,
+    note: document.getElementById('ar-note-'+id).value.trim()
+  };
+  saveActivityToCloud(updated);
+}
+
+function deleteActivity(id) {
+  if (!confirm('이 활동을 삭제할까요?')) return;
+  deleteActivityFromCloud(id);
+}
+
+function valueLabel(v) {
+  const found = VALUE_AREAS.find(([k]) => k===v);
+  return found ? found[1] : v;
+}
+
+//===== 가치 영역 =====
+function renderValues() {
+  const wrap = document.getElementById('values-form');
+  wrap.innerHTML = '';
+  VALUE_AREAS.forEach(([k, label]) => {
+    const f = document.createElement('div');
+    f.className = 'field';
+    f.innerHTML = `<label>${label}</label><textarea id="val-${k}">${escapeHtml(data.values[k] || '')}</textarea>`;
+    wrap.appendChild(f);
+  });
+}
+function saveValues() {
+  VALUE_AREAS.forEach(([k]) => data.values[k] = document.getElementById('val-'+k).value.trim());
+  saveValuesToCloud();
+  alert('가치가 저장되었어요.');
+}
+
+//===== 기록 보기 =====
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const sel = document.getElementById('h-distortion');
+  if (sel.options.length <= 1) {
+    DISTORTIONS.forEach(d => {
+      const o = document.createElement('option');
+      o.value = d.id; o.textContent = d.name;
+      sel.appendChild(o);
+    });
+  }
+  const q = document.getElementById('h-search').value.trim().toLowerCase();
+  const df = sel.value;
+  let recs = data.thoughtRecords.slice();
+  if (q) recs = recs.filter(r =>
+    (r.situation||'').toLowerCase().includes(q) ||
+    (r.automaticThoughts||[]).some(t => (t.text||'').toLowerCase().includes(q)) ||
+    (r.alternativeThought||'').toLowerCase().includes(q)
+  );
+  if (df) recs = recs.filter(r => (r.distortions||[]).includes(df));
+
+  if (recs.length === 0) {
+    list.innerHTML = '<div class="empty">기록이 없습니다.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  recs.forEach(r => list.appendChild(renderHistoryCard(r)));
+}
+
+function renderHistoryCard(r) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const distNames = (r.distortions||[]).map(id => {
+    const d = DISTORTIONS.find(x => x.id===id);
+    return d ? `<span class="badge badge-distortion">${d.name}</span>` : '';
+  }).join('');
+  const emotions = (r.emotions||[]).map(e => `${escapeHtml(e.name)} ${e.intensity}%`).join(', ');
+  const thoughts = (r.automaticThoughts||[]).map(t => `<div>· ${escapeHtml(t.text)} <span class="card-meta">(${t.belief}%)</span></div>`).join('');
+  const beliefBadge = r.coreBeliefCategory ? `<span class="badge badge-belief">${BELIEF_CATEGORIES[r.coreBeliefCategory]||r.coreBeliefCategory}</span>` : '';
+
+  card.innerHTML = `
+    <div class="toolbar">
+      <div class="card-meta">${new Date(r.createdAt).toLocaleString('ko-KR')}</div>
+      <button class="danger" onclick="deleteRecord('${r.id}')">삭제</button>
+    </div>
+    <div><b>상황:</b> ${escapeHtml(r.situation || '-')}</div>
+    ${emotions ? `<div style="margin-top:4px"><b>감정:</b> ${emotions}</div>` : ''}
+    ${thoughts ? `<div style="margin-top:4px"><b>자동적 사고:</b>${thoughts}</div>` : ''}
+    ${distNames ? `<div style="margin-top:6px">${distNames}</div>` : ''}
+    ${beliefBadge ? `<div style="margin-top:6px">핵심 신념: ${beliefBadge}</div>` : ''}
+    ${r.arrowSteps && r.arrowSteps.length ? `<div style="margin-top:6px"><b>↓ 발굴:</b> ${r.arrowSteps.map(s=>escapeHtml(s)).join(' → ')}</div>` : ''}
+    ${r.alternativeThought ? `<div style="margin-top:6px"><b>대안:</b> ${escapeHtml(r.alternativeThought)} <span class="card-meta">(${r.alternativeBelief}%)</span></div>` : ''}
+    <div class="card-meta" style="margin-top:6px">결과 — 자동적사고 믿음: ${r.outcomeBelief}% · 감정 강도: ${r.outcomeEmotion}%</div>
+  `;
+  return card;
+}
+
+function deleteRecord(id) {
+  if (!confirm('이 기록을 삭제할까요?')) return;
+  deleteRecordFromCloud(id);
+}
+
+//===== 대시보드 =====
+function getRangeRecords() {
+  const range = document.getElementById('d-range').value;
+  if (range === 'all') return { records: data.thoughtRecords.slice(), activities: data.activities.slice() };
+  const days = +range;
+  const cutoff = Date.now() - days*24*60*60*1000;
+  return {
+    records: data.thoughtRecords.filter(r => new Date(r.createdAt).getTime() >= cutoff),
+    activities: data.activities.filter(a => new Date(a.createdAt).getTime() >= cutoff)
+  };
+}
+
+function renderDashboard() {
+  const { records, activities } = getRangeRecords();
+  renderInsights(records, activities);
+  renderStats(records, activities);
+  renderEmotionChart(records);
+  renderDistortionChart(records);
+  renderBeliefChart(records);
+  renderActivityChart(activities);
+}
+
+function renderInsights(records, activities) {
+  const box = document.getElementById('d-insights');
+  box.innerHTML = '';
+  const insights = [];
+
+  // 왜곡 빈도
+  const distCount = {};
+  records.forEach(r => (r.distortions||[]).forEach(d => distCount[d] = (distCount[d]||0)+1));
+  const topDist = Object.entries(distCount).sort((a,b)=>b[1]-a[1])[0];
+  if (topDist && topDist[1] >= 3) {
+    const name = (DISTORTIONS.find(d=>d.id===topDist[0])||{}).name || topDist[0];
+    insights.push({ type:'warn', text: `이 기간 동안 <b>${name}</b> 왜곡이 ${topDist[1]}번 나타났어요. 이 패턴을 의식해보세요.` });
+  }
+
+  // 감정 강도 변화
+  if (records.length >= 3) {
+    const emoAvg = records.map(r => avg((r.emotions||[]).map(e=>e.intensity)));
+    const recent = avg(emoAvg.slice(0, Math.min(3, emoAvg.length)));
+    const older = avg(emoAvg.slice(Math.min(3, emoAvg.length)));
+    if (older > 0) {
+      const diff = recent - older;
+      if (Math.abs(diff) >= 10) {
+        insights.push({ type: diff < 0 ? 'good' : 'warn',
+          text: `최근 감정 강도가 ${diff>0?'상승':'하강'} 추세 (${older.toFixed(0)}% → ${recent.toFixed(0)}%).` });
+      }
+    }
+  }
+
+  // 사고 재평가 효과
+  const beforeAfter = records.filter(r => r.automaticThoughts?.length && typeof r.outcomeBelief==='number');
+  if (beforeAfter.length >= 3) {
+    const drops = beforeAfter.map(r => avg(r.automaticThoughts.map(t=>t.belief)) - r.outcomeBelief);
+    const avgDrop = avg(drops);
+    if (avgDrop > 5) {
+      insights.push({ type:'good', text: `사고 재평가 후 자동적 사고에 대한 믿음이 평균 ${avgDrop.toFixed(0)}%p 감소했어요. 효과가 있어요.` });
+    }
+  }
+
+  // 활동: 예상 vs 실제
+  const done = activities.filter(a => a.executed);
+  if (done.length >= 3) {
+    const pDiff = avg(done.map(a => a.actualP - a.expectedP));
+    if (pDiff > 1) insights.push({ type:'good', text: `활동의 실제 즐거움이 예상보다 평균 +${pDiff.toFixed(1)}점 높았어요. "재미없을 거야" 예측이 자주 빗나가고 있어요.` });
+    const moodDelta = avg(done.map(a => a.moodAfter - a.moodBefore));
+    if (moodDelta > 0.5) insights.push({ type:'good', text: `활동 후 기분이 평균 +${moodDelta.toFixed(1)} 개선되었어요.` });
+  }
+
+  // 핵심 신념
+  const beliefCount = {};
+  records.forEach(r => { if (r.coreBeliefCategory) beliefCount[r.coreBeliefCategory] = (beliefCount[r.coreBeliefCategory]||0)+1; });
+  const topBelief = Object.entries(beliefCount).sort((a,b)=>b[1]-a[1])[0];
+  if (topBelief && topBelief[1] >= 2) {
+    insights.push({ type:'warn', text: `핵심 신념 "<b>${BELIEF_CATEGORIES[topBelief[0]]||topBelief[0]}</b>" 카테고리가 ${topBelief[1]}회 반복 등장. 이 신념에 대한 깊은 작업을 고려해보세요.` });
+  }
+
+  if (insights.length === 0) {
+    box.innerHTML = `<div class="insight">기록이 더 쌓이면 자동 인사이트가 여기에 표시돼요.</div>`;
+    return;
+  }
+  insights.forEach(i => {
+    const d = document.createElement('div');
+    d.className = 'insight' + (i.type==='warn' ? ' warn' : '');
+    d.innerHTML = (i.type==='warn'?'⚠️ ':'✨ ') + i.text;
+    box.appendChild(d);
+  });
+}
+
+function renderStats(records, activities) {
+  const box = document.getElementById('d-stats');
+  const emoAvg = records.length ? avg(records.flatMap(r => (r.emotions||[]).map(e=>e.intensity))) : 0;
+  const completed = activities.filter(a=>a.executed).length;
+  const stats = [
+    ['기록 수', records.length],
+    ['평균 감정 강도', emoAvg ? emoAvg.toFixed(0)+'%' : '-'],
+    ['활동 완료', completed + ' / ' + activities.length],
+    ['연속 기록 일수', streakDays(records) + '일']
+  ];
+  box.innerHTML = '';
+  stats.forEach(([l,v]) => {
+    const d = document.createElement('div');
+    d.className = 'stat';
+    d.innerHTML = `<div class="stat-label">${l}</div><div class="stat-value">${v}</div>`;
+    box.appendChild(d);
+  });
+}
+
+function streakDays(records) {
+  if (!records.length) return 0;
+  const days = new Set(records.map(r => new Date(r.createdAt).toDateString()));
+  let count = 0;
+  let d = new Date();
+  while (days.has(d.toDateString())) {
+    count++;
+    d.setDate(d.getDate()-1);
+  }
+  return count;
+}
+
+function avg(arr) { if (!arr.length) return 0; return arr.reduce((a,b)=>a+b,0)/arr.length; }
+
+//===== 차트 =====
+function destroyChart(name) { if (charts[name]) { charts[name].destroy(); charts[name]=null; } }
+
+function renderEmotionChart(records) {
+  destroyChart('emotion');
+  const ctx = document.getElementById('chart-emotion');
+  if (!records.length) { ctx.getContext('2d').clearRect(0,0,ctx.width,ctx.height); return; }
+  const sorted = records.slice().sort((a,b) => new Date(a.createdAt) - new Date(b.createdAt));
+  const labels = sorted.map(r => new Date(r.createdAt).toLocaleDateString('ko-KR', {month:'numeric',day:'numeric'}));
+  const initial = sorted.map(r => avg((r.emotions||[]).map(e=>e.intensity)));
+  const after = sorted.map(r => r.outcomeEmotion);
+  charts.emotion = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: '초기 감정 강도', data: initial, borderColor: '#e74c3c', backgroundColor: 'rgba(231,76,60,0.1)', tension: 0.2 },
+        { label: '재평가 후', data: after, borderColor: '#3b6cb7', backgroundColor: 'rgba(59,108,183,0.1)', tension: 0.2 }
+      ]
+    },
+    options: { scales: { y: { min: 0, max: 100 } } }
+  });
+}
+
+function renderDistortionChart(records) {
+  destroyChart('distortion');
+  const ctx = document.getElementById('chart-distortion');
+  const count = {};
+  records.forEach(r => (r.distortions||[]).forEach(d => count[d] = (count[d]||0)+1));
+  const top = Object.entries(count).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  if (!top.length) { ctx.getContext('2d').clearRect(0,0,ctx.width,ctx.height); return; }
+  charts.distortion = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top.map(([id]) => (DISTORTIONS.find(d=>d.id===id)||{}).name || id),
+      datasets: [{ label: '빈도', data: top.map(([,c])=>c), backgroundColor: '#3b6cb7' }]
+    },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+  });
+}
+
+function renderBeliefChart(records) {
+  destroyChart('belief');
+  const ctx = document.getElementById('chart-belief');
+  const count = {};
+  records.forEach(r => { if (r.coreBeliefCategory) count[r.coreBeliefCategory] = (count[r.coreBeliefCategory]||0)+1; });
+  const entries = Object.entries(count);
+  if (!entries.length) { ctx.getContext('2d').clearRect(0,0,ctx.width,ctx.height); return; }
+  charts.belief = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: entries.map(([k]) => BELIEF_CATEGORIES[k] || k),
+      datasets: [{ data: entries.map(([,c])=>c), backgroundColor: ['#e74c3c','#f0a040','#3b6cb7','#888'] }]
+    }
+  });
+}
+
+function renderActivityChart(activities) {
+  destroyChart('activity');
+  const ctx = document.getElementById('chart-activity');
+  const done = activities.filter(a => a.executed);
+  if (!done.length) { ctx.getContext('2d').clearRect(0,0,ctx.width,ctx.height); return; }
+  const labels = done.map((a,i) => (a.activity||'').slice(0,12) || '활동'+(i+1));
+  charts.activity = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: '예상 P', data: done.map(a=>a.expectedP), backgroundColor: 'rgba(231,76,60,0.5)' },
+        { label: '실제 P', data: done.map(a=>a.actualP), backgroundColor: '#e74c3c' },
+        { label: '예상 M', data: done.map(a=>a.expectedM), backgroundColor: 'rgba(59,108,183,0.5)' },
+        { label: '실제 M', data: done.map(a=>a.actualM), backgroundColor: '#3b6cb7' }
+      ]
+    },
+    options: { scales: { y: { min: 0, max: 10 } } }
+  });
+}
+
+//===== 데이터 관리 =====
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `cbt-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+async function importData(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    try {
+      const obj = JSON.parse(r.result);
+      if (!obj.thoughtRecords) throw 0;
+      if (!confirm('현재 클라우드 데이터에 추가할까요? (기존 데이터는 보존됩니다. ID 충돌 시 덮어쓰기)')) return;
+      setSync('syncing');
+      const batch = db.batch();
+      (obj.thoughtRecords || []).forEach(r => batch.set(recordsCol().doc(r.id), r));
+      (obj.activities || []).forEach(a => batch.set(activitiesCol().doc(a.id), a));
+      if (obj.values) batch.set(valuesDoc(), obj.values, { merge: true });
+      await batch.commit();
+      setSync('ok');
+      alert('불러왔습니다.');
+    } catch(err) { setSync('error'); alert('잘못된 파일이에요: ' + err); }
+  };
+  r.readAsText(f);
+}
+async function resetAllData() {
+  if (!confirm('정말 클라우드의 모든 데이터를 삭제할까요? 되돌릴 수 없어요.')) return;
+  if (!confirm('한 번 더 확인 - 모든 사고기록 + 활동 + 가치 데이터가 영구 삭제됩니다.')) return;
+  try {
+    setSync('syncing');
+    const [recs, acts] = await Promise.all([recordsCol().get(), activitiesCol().get()]);
+    const batch = db.batch();
+    recs.docs.forEach(d => batch.delete(d.ref));
+    acts.docs.forEach(d => batch.delete(d.ref));
+    batch.delete(valuesDoc());
+    await batch.commit();
+    setSync('ok');
+    alert('초기화했습니다.');
+    resetRecordForm();
+  } catch(err) { setSync('error'); alert('삭제 실패: ' + err.message); }
+}
+
+//===== 유틸 =====
+function escapeHtml(s) { return (s||'').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+//===== 인증 =====
+function signIn() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch(err => {
+    if (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request') {
+      auth.signInWithRedirect(provider);
+    } else {
+      alert('로그인 실패: ' + err.message);
+    }
+  });
+}
+function signOut() {
+  if (!confirm('로그아웃 하시겠습니까?')) return;
+  unsubscribeAll();
+  auth.signOut();
+}
+
+auth.onAuthStateChanged(user => {
+  if (user) {
+    currentUser = user;
+    document.getElementById('auth-overlay').classList.add('hidden');
+    document.getElementById('user-info').style.display = 'flex';
+    document.getElementById('user-photo').src = user.photoURL || '';
+    document.getElementById('user-name').textContent = user.displayName || user.email;
+    subscribeAll();
+  } else {
+    currentUser = null;
+    document.getElementById('auth-overlay').classList.remove('hidden');
+    document.getElementById('user-info').style.display = 'none';
+    data = defaultData();
+  }
+});
+
+//===== UI 초기화 =====
+renderBodyChips();
+renderDistortionChips();
+renderEmotionSuggestions();
+renderArrowSteps();
+addEmotionRow();
+addThoughtRow();
+</script>
+
+</body>
+</html>
